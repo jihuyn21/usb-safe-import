@@ -1,6 +1,6 @@
 ﻿param(
     [int]$Port = 5080,
-    [string]$BindHost = "0.0.0.0"
+    [switch]$HeadlessServerOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,14 +12,19 @@ if (Test-Path $localNuget) {
 }
 
 $env:USBSAFE_ADMIN_PORT = "$Port"
-$env:ASPNETCORE_URLS = "http://${BindHost}:${Port}"
 
-$dll = Join-Path $PSScriptRoot "src\UsbSafeImport.AdminServer\bin\Debug\net8.0\UsbSafeImport.AdminServer.dll"
-if (-not (Test-Path $dll)) {
-    Write-Host "Chưa thấy bản build, đang biên dịch AdminServer..." -ForegroundColor Yellow
-    dotnet build src\UsbSafeImport.AdminServer\UsbSafeImport.AdminServer.csproj
+if ($HeadlessServerOnly) {
+    $env:ASPNETCORE_URLS = "http://0.0.0.0:$Port"
+    Write-Host "=== Khởi chạy Máy chủ Admin SOC không giao diện (http://localhost:$Port) ===" -ForegroundColor Cyan
+    dotnet run --project src\UsbSafeImport.AdminServer\UsbSafeImport.AdminServer.csproj --no-build
+    exit 0
 }
 
-Write-Host "=== Khởi chạy Hệ thống Admin SOC (http://localhost:$Port) ===" -ForegroundColor Cyan
-Write-Host "Mở bảng điều khiển SOC trên trình duyệt tại: http://localhost:$Port" -ForegroundColor Green
-dotnet run --project src\UsbSafeImport.AdminServer\UsbSafeImport.AdminServer.csproj --no-build
+$consoleExe = Join-Path $PSScriptRoot "src\UsbSafeImport.AdminConsole\bin\Debug\net8.0-windows10.0.19041.0\UsbSafeImport.AdminConsole.exe"
+if (-not (Test-Path $consoleExe)) {
+    Write-Host "Chưa thấy bản build, đang biên dịch UsbSafeImport.AdminConsole..." -ForegroundColor Yellow
+    dotnet build src\UsbSafeImport.AdminConsole\UsbSafeImport.AdminConsole.csproj
+}
+
+Write-Host "=== Khởi chạy Phần Mềm Quản Trị Trung Tâm (Admin SOC Desktop App) ===" -ForegroundColor Green
+Start-Process -FilePath $consoleExe

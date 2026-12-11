@@ -3,8 +3,8 @@
 Tài liệu này tóm tắt kịch bản demo thực tế theo **Kế hoạch triển khai đầy đủ** và yêu cầu **Giám sát USB lạ tập trung + Tạm thời chặn kết nối mạng (Admin SOC)**.
 
 ## 1. Kịch bản bảo vệ 1 — USB lạ cắm ở máy nội bộ → Cảnh báo Admin → Điều tra làm rõ & Tạm chặn kết nối
-1. Khởi động **Hệ thống Admin SOC**: `.\start-admin-soc.ps1` → mở `http://localhost:5080`.
-2. Khởi động **Ứng dụng Máy Nội Bộ**: `.\start-endpoint-app.ps1`.
+1. Khởi động **Phần mềm Quản Trị Trung Tâm (Admin SOC Desktop App)**: click đúp `Mo-Phan-Mem-Admin-SOC.bat` (hoặc `powershell -ExecutionPolicy Bypass -File .\start-admin-soc.ps1`).
+2. Khởi động **Phần mềm Máy Nội Bộ**: click đúp `Mo-Phan-Mem-May-Noi-Bo.bat` (hoặc `powershell -ExecutionPolicy Bypass -File .\start-endpoint-app.ps1`).
 3. Xác nhận biểu tượng trạng thái ở thanh tiêu đề máy nội bộ hiển thị `🟢 Đã kết nối Admin SOC`.
 4. Cắm USB vật lý chưa được duyệt (hoặc bấm `🚨 Mô phỏng cắm USB lạ (Test SOC)` để trình diễn tức thì).
 5. **Kết quả quan sát đồng thời**:

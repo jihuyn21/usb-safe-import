@@ -2,7 +2,7 @@
 
 ![.NET 8](https://img.shields.io/badge/.NET-8.0.428-512BD4?logo=dotnet)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(19041%2B)-0078D6?logo=windows)
-![UI](https://img.shields.io/badge/Client-WinForms%20%2B%20ASP.NET%20Core%20SOC-0ea5e9)
+![UI](https://img.shields.io/badge/Desktop%20Apps-WinForms%20(Endpoint%20%2B%20Admin%20SOC)-0ea5e9)
 ![License](https://img.shields.io/badge/License-MIT-10b981)
 
 **USB Safe Import** là hệ thống kiểm soát thiết bị USB / I/O ở cấp hệ điều hành Windows kết hợp kiểm tra đa engine, tái tạo tệp an toàn (**CDR — Content Disarm & Reconstruction**), mở cô lập trong **Windows Sandbox (WSB)**, ghi nhật ký chống sửa đổi bằng chuỗi băm SHA-256 (**SQLite Hash Chain + External Checkpoint**), và **Trung tâm Giám sát & Phản ứng sự cố (Admin SOC)** tự động cảnh báo + **tạm thời chặn kết nối mạng (Network Quarantine)** khi phát hiện USB lạ cắm vào máy nội bộ.
@@ -76,12 +76,12 @@ flowchart LR
     end
 
     subgraph SOC["Hệ Thống Admin SOC Trung Tâm"]
-        API["UsbSafeImport.AdminServer\n(ASP.NET Core REST + SSE)"]
-        DASH["SOC Web Dashboard\n(http://admin:5080)"]
+        CONSOLE["UsbSafeImport.AdminConsole\n(Phần mềm Desktop WinForms\nnhúng sẵn SOC Server :5080)"]
+        API["UsbSafeImport.AdminServer\n(API REST + SSE + Bản Web dự phòng)"]
         SOCDB["SQLite SOC DB\n(Endpoints, Incidents, Commands)"]
 
+        CONSOLE --> API
         API --> SOCDB
-        API <-->|Real-time SSE| DASH
     end
 
     APP -->|Heartbeat + Cảnh báo USB lạ| API
@@ -94,8 +94,9 @@ flowchart LR
 | `src/UsbSafeImport.Core` | `net8.0-windows10.0.19041.0` | Định danh USB, Policy Engine, Two-Step Auth, Scanners, CDR, WSB, Audit Hash Chain, PDF Report, Job Object Runner, SOC Agent |
 | `src/UsbSafeImport.Helper` | `net8.0-windows10.0.19041.0` | Helper quản trị: Group Policy, PnP, WriteProtect, AutoRun, Explorer ACL, Backup/Rollback, Windows Firewall Quarantine |
 | `src/UsbSafeImport.Worker` | `net8.0-windows10.0.19041.0` | Tiến trình cô lập quét & tái tạo tệp (kèm `--generate-samples`) |
-| `src/UsbSafeImport.App` | `net8.0-windows10.0.19041.0` | Ứng dụng máy nội bộ WinForms (Giao diện phổ thông + Quản lý USB & lịch sử) |
-| `src/UsbSafeImport.AdminServer` | `net8.0` | Máy chủ Admin SOC API + Dashboard web theo dõi & xử lý sự cố USB lạ |
+| `src/UsbSafeImport.App` | `net8.0-windows10.0.19041.0` | **Phần mềm Máy Nội Bộ (WinForms)**: luồng 3 bước + Quản lý USB & lịch sử |
+| `src/UsbSafeImport.AdminConsole` | `net8.0-windows10.0.19041.0` | **Phần mềm Quản Trị Trung Tâm (Admin SOC Desktop App)**: giao diện WinForms chuyên dụng, nhúng sẵn máy chủ SOC cổng 5080, cảnh báo âm thanh + khay hệ thống |
+| `src/UsbSafeImport.AdminServer` | `net8.0` | Nhân dịch vụ REST API + SSE + giao diện web dự phòng (`http://localhost:5080`) |
 | `tests/UsbSafeImport.Tests` | `net8.0-windows10.0.19041.0` | 18 kiểm thử tự động xUnit (đơn vị + tích hợp tiến trình thực tế) |
 
 ---
@@ -163,19 +164,19 @@ Khi kiểm thử thành công, bạn sẽ thấy `Total tests: 18, Passed: 18`.
 
 ## 5. Hướng dẫn triển khai (1 máy Demo vs Mạng nội bộ LAN)
 
-### Mô hình A: Chạy Demo / Phòng Lab trên cùng 1 máy (`localhost`)
-1. Mở cửa sổ PowerShell thứ nhất — khởi động **Hệ thống Admin SOC**:
+### Mô hình A: Chạy Demo / Phòng Lab trên cùng 1 máy (Click đúp trực tiếp!)
+1. **Cách nhanh nhất (không cần mở PowerShell)** — mở thư mục dự án trong File Explorer và click đúp:
+   - **`Mo-Phan-Mem-Admin-SOC.bat`** → Mở **Phần mềm Quản Trị Trung Tâm (`UsbSafeImport.AdminConsole.exe`)** (tự động chạy nhúng dịch vụ SOC ở cổng `5080`).
+   - **`Mo-Phan-Mem-May-Noi-Bo.bat`** → Mở **Phần mềm Máy Nội Bộ (`UsbSafeImport.App.exe`)**.
+2. **Hoặc chạy qua PowerShell** (từ thư mục gốc dự án):
    ```powershell
-   .\start-admin-soc.ps1
+   powershell -ExecutionPolicy Bypass -File .\start-admin-soc.ps1
+   powershell -ExecutionPolicy Bypass -File .\start-endpoint-app.ps1
    ```
-   Mở trình duyệt tại: **http://localhost:5080**
-2. Mở cửa sổ PowerShell thứ hai — khởi động **Ứng dụng Máy Nội Bộ**:
+   *(Muốn chạy riêng server không giao diện trên máy chủ Linux/Windows Server, thêm cờ `-HeadlessServerOnly`).*
+3. *(Tùy chọn)* Nếu muốn Helper chạy sẵn ở nền (không hiện hộp thoại UAC mỗi lần thao tác), chạy:
    ```powershell
-   .\start-endpoint-app.ps1
-   ```
-3. *(Tùy chọn)* Nếu muốn Helper chạy sẵn ở nền (không hiện hộp thoại UAC mỗi lần thao tác), chạy PowerShell thứ ba:
-   ```powershell
-   .\start-helper-admin.ps1
+   powershell -ExecutionPolicy Bypass -File .\start-helper-admin.ps1
    ```
 
 ### Mô hình B: Triển khai nhiều máy trong mạng nội bộ LAN
@@ -275,9 +276,12 @@ Trong **Tab 3 — Nhật ký SQLite, Chuỗi băm & Báo cáo PDF**:
 ```text
 UsbSafeImport/
 ├── global.json                        # Ghim .NET SDK 8.0.428
-├── UsbSafeImport.sln                  # Solution tổng (7 dự án)
+├── UsbSafeImport.sln                  # Solution tổng (8 dự án)
+├── Cai-Dat-Va-Build.bat               # Click đúp: restore, build, tạo mẫu & chạy test
+├── Mo-Phan-Mem-Admin-SOC.bat          # Click đúp: mở Phần mềm Quản Trị Admin SOC (WinForms)
+├── Mo-Phan-Mem-May-Noi-Bo.bat         # Click đúp: mở Phần mềm Máy Nội Bộ (WinForms)
 ├── setup-and-build.ps1                # Script cài đặt, build, tạo mẫu và chạy test
-├── start-admin-soc.ps1                # Khởi chạy Hệ thống Admin SOC (port 5080)
+├── start-admin-soc.ps1                # Khởi chạy Phần mềm Admin SOC (hoặc -HeadlessServerOnly)
 ├── start-endpoint-app.ps1             # Khởi chạy Ứng dụng WinForms máy nội bộ
 ├── start-helper-admin.ps1             # Khởi chạy Admin Helper nền (RunAs Admin)
 ├── generate-samples.ps1               # Tạo lại 8 tệp mẫu trong samples/
@@ -288,9 +292,9 @@ UsbSafeImport/
 │   ├── UsbSafeImport.Core/
 │   ├── UsbSafeImport.Helper/
 │   ├── UsbSafeImport.Worker/
-│   ├── UsbSafeImport.App/
-│   └── UsbSafeImport.AdminServer/
-│       └── wwwroot/index.html         # Giao diện web SOC Admin Dashboard
+│   ├── UsbSafeImport.App/             # Phần mềm WinForms máy nội bộ
+│   ├── UsbSafeImport.AdminConsole/    # Phần mềm WinForms Quản Trị Trung Tâm (Admin SOC)
+│   └── UsbSafeImport.AdminServer/     # Nhân API + SSE + Web dự phòng
 └── tests/
     └── UsbSafeImport.Tests/           # 18 test xUnit tự động
 ```

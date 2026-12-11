@@ -31,8 +31,11 @@ public sealed class SocEventHub
             ch.Writer.TryComplete();
     }
 
+    public event Action<string, object>? OnEventBroadcast;
+
     public void Broadcast(string eventType, object data)
     {
+        try { OnEventBroadcast?.Invoke(eventType, data); } catch { }
         string json = JsonSerializer.Serialize(new { type = eventType, timestampUtc = DateTime.UtcNow, data });
         foreach (var kv in _subscribers)
         {
@@ -470,6 +473,65 @@ public sealed class SocStore : IDisposable
                 Status = "Pending"
             };
             SaveCommandInternal(cmd);
+        }
+        _hub.Broadcast("command_issued", cmd);
+        return cmd;
+    }
+
+    public RemoteCommand TriggerHostQuarantineDirect(string endpointId, string adminName, string reason)
+    {
+        RemoteCommand cmd;
+        lock (_lock)
+        {
+            cmd = new RemoteCommand
+            {
+                EndpointId = endpointId,
+                Type = RemoteCommandType.QuarantineHost,
+                IssuedBy = string.IsNullOrWhiteSpace(adminName) ? "SOC Admin" : adminName,
+                Reason = string.IsNullOrWhiteSpace(reason) ? "Admin chủ động tạm chặn kết nối máy nội bộ từ phần mềm quản trị SOC." : reason,
+                AdminServerHost = _serverHost,
+                AdminServerPort = _serverPort,
+                IssuedUtc = DateTime.UtcNow,
+                Status = "Pending"
+            };
+            SaveCommandInternal(cmd);
+
+            var ep = GetEndpointInternal(endpointId);
+            if (ep != null)
+            {
+                ep.QuarantineState = QuarantineState.ActiveSimulated;
+                ep.QuarantineReason = cmd.Reason;
+                SaveEndpointInternal(ep);
+            }
+        }
+        _hub.Broadcast("command_issued", cmd);
+        return cmd;
+    }
+
+    public RemoteCommand ReleaseHostQuarantineDirect(string endpointId, string adminName, string reason)
+    {
+        RemoteCommand cmd;
+        lock (_lock)
+        {
+            cmd = new RemoteCommand
+            {
+                EndpointId = endpointId,
+                Type = RemoteCommandType.ReleaseQuarantine,
+                IssuedBy = string.IsNullOrWhiteSpace(adminName) ? "SOC Admin" : adminName,
+                Reason = string.IsNullOrWhiteSpace(reason) ? "Admin gỡ tạm chặn kết nối mạng từ phần mềm quản trị SOC." : reason,
+                AdminServerHost = _serverHost,
+                AdminServerPort = _serverPort,
+                IssuedUtc = DateTime.UtcNow,
+                Status = "Pending"
+            };
+            SaveCommandInternal(cmd);
+
+            var ep = GetEndpointInternal(endpointId);
+            if (ep != null)
+            {
+                ep.QuarantineState = QuarantineState.Releasing;
+                SaveEndpointInternal(ep);
+            }
         }
         _hub.Broadcast("command_issued", cmd);
         return cmd;
