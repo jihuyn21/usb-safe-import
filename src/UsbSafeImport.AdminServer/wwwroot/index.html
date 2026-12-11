@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>USB Safe Import — Trung Tâm Quản Trị & Cảnh Báo SOC</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    header {
+      background: linear-gradient(90deg, #0f172a 0%, #172554 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .shield {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px; color: white;
+      box-shadow: 0 0 20px rgba(59,130,246,0.45);
+    }
+    .brand h1 { font-size: 18px; letter-spacing: 0.2px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399;
+    }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.4); } }
+
+    .alert-banner {
+      display: none;
+      background: linear-gradient(90deg, #7f1d1d, #991b1b);
+      border-bottom: 2px solid #ef4444;
+      padding: 12px 28px;
+      align-items: center; justify-content: space-between;
+      animation: flash 2s infinite;
+    }
+    .alert-banner.visible { display: flex; }
+    @keyframes flash { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.15); } }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 24px 28px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+    }
+    .kpi-card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-card .val { font-size: 32px; font-weight: 800; margin-top: 6px; }
+    .kpi-card.danger .val { color: #f87171; }
+    .kpi-card.warning .val { color: #fbbf24; }
+    .kpi-card.success .val { color: #34d399; }
+    .kpi-card.info .val { color: #60a5fa; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 9px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;
+    }
+    .tab-btn.active { background: var(--surface-2); color: white; border-color: var(--primary); }
+
+    .btn {
+      padding: 8px 14px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 13px;
+      display: inline-flex; align-items: center; gap: 6px; transition: 0.15s;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-warning { background: var(--warning); color: #0f172a; }
+    .btn-success { background: var(--success); color: #052e16; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+    .workspace { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: start; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border); background: rgba(30,41,59,0.5);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-header h2 { font-size: 15px; font-weight: 700; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(51,65,85,0.6); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; background: rgba(15,23,42,0.5); }
+    tr.clickable { cursor: pointer; transition: background 0.12s; }
+    tr.clickable:hover { background: rgba(59,130,246,0.1); }
+    tr.selected { background: rgba(59,130,246,0.2) !important; }
+
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .b-danger { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); }
+    .b-warning { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    .b-info { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid rgba(59,130,246,0.5); }
+    .b-success { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+    .b-muted { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+
+    .detail-body { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; }
+    .info-item { background: var(--surface-2); padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(51,65,85,0.6); }
+    .info-item .k { font-size: 11px; color: var(--muted); }
+    .info-item .v { font-weight: 600; margin-top: 3px; word-break: break-all; }
+
+    .action-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .timeline { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .note-item {
+      background: #0f172a; border-left: 3px solid var(--primary); padding: 10px 12px; border-radius: 6px; font-size: 12.5px;
+    }
+    .note-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+
+    textarea, input[type="text"] {
+      width: 100%; background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); padding: 9px 12px; font-size: 13px;
+    }
+    .resolve-box {
+      background: rgba(15,23,42,0.7); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .hidden { display: none !important; }
+    #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 10px; }
+    .toast {
+      background: #1e293b; border-left: 4px solid #ef4444; color: white; padding: 14px 18px;
+      border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-width: 400px; font-size: 13px;
+    }
+    @media (max-width: 1100px) { .workspace { grid-template-columns: 1fr; } .kpi-grid { grid-template-columns: repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="shield">SOC</div>
+      <div>
+        <h1>USB Safe Import — Trung Tâm Giám Sát & Phản Ứng Sự Cố (Admin SOC)</h1>
+        <p>Giám sát thiết bị USB lạ nội bộ • Cảnh báo thời gian thực • Tạm chặn kết nối (Quarantine) • Điều tra & Phê duyệt</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <input type="text" id="adminNameInput" value="Admin SOC" style="width: 140px;" title="Tên quản trị viên điều tra" />
+      <button class="btn btn-warning" onclick="simulateAlert()">⚡ Mô phỏng USB lạ cắm vào máy nội bộ</button>
+      <div class="live-pill"><span class="live-dot"></span><span id="sseStatus">Đang kết nối Real-time</span></div>
+    </div>
+  </header>
+
+  <div id="criticalBanner" class="alert-banner">
+    <div>
+      <strong>🚨 CẢNH BÁO KHẨN CẤP:</strong>
+      <span id="criticalBannerText">Đang có sự cố USB lạ chưa làm rõ — máy nội bộ đang bị tạm thời chặn kết nối mạng!</span>
+    </div>
+    <button class="btn btn-outline" style="border-color:white;color:white" onclick="switchTab('incidents')">Mở điều tra ngay</button>
+  </div>
+
+  <main>
+    <div class="kpi-grid">
+      <div class="kpi-card info">
+        <div class="label">Máy nội bộ đang Online</div>
+        <div class="val" id="kpiOnline">0</div>
+      </div>
+      <div class="kpi-card danger">
+        <div class="label">Cảnh báo USB lạ đang mở</div>
+        <div class="val" id="kpiOpen">0</div>
+      </div>
+      <div class="kpi-card warning">
+        <div class="label">Máy đang tạm chặn kết nối</div>
+        <div class="val" id="kpiQuarantined">0</div>
+      </div>
+      <div class="kpi-card success">
+        <div class="label">Sự cố đã điều tra & làm rõ</div>
+        <div class="val" id="kpiResolved">0</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtn-incidents" onclick="switchTab('incidents')">🚨 Sự cố USB lạ & Điều tra</button>
+      <button class="tab-btn" id="tabBtn-endpoints" onclick="switchTab('endpoints')">💻 Máy nội bộ (Endpoints)</button>
+      <button class="tab-btn" id="tabBtn-commands" onclick="switchTab('commands')">📡 Nhật ký lệnh từ xa</button>
+    </div>
+
+    <!-- TAB 1: INCIDENTS & INVESTIGATION -->
+    <section id="tab-incidents" class="workspace">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Danh sách Cảnh báo USB lạ từ máy nội bộ</h2>
+          <button class="btn btn-outline" onclick="refreshAll()">↻ Làm mới</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã sự cố</th>
+                <th>Máy nội bộ / Người dùng</th>
+                <th>Thiết bị USB lạ</th>
+                <th>Trạng thái điều tra</th>
+                <th>Chặn kết nối</th>
+              </tr>
+            </thead>
+            <tbody id="incidentsBody">
+              <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">Chưa có cảnh báo nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="detailPanel">
+        <div class="panel-header">
+          <h2 id="detailTitle">Chi tiết Điều tra & Phản ứng sự cố</h2>
+          <span id="detailBadge"></span>
+        </div>
+        <div class="detail-body" id="detailEmpty">
+          <p style="color:#94a3b8;font-size:13.5px;">Chọn một cảnh báo USB lạ ở danh sách bên trái để xem thông số phần cứng (VID/PID/Serial/Composite HID), kiểm tra trạng thái tạm chặn kết nối mạng, ghi chú điều tra và ra quyết định Duyệt hoặc Khóa cứng.</p>
+        </div>
+        <div class="detail-body hidden" id="detailContent">
+          <div class="info-grid" id="detailInfoGrid"></div>
+
+          <div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;font-weight:700;">HÀNH ĐỘNG PHẢN ỨNG & CÁCH LY MẠNG</div>
+            <div class="action-bar">
+              <button class="btn btn-primary" onclick="startInvestigate()">🔍 Bắt đầu điều tra</button>
+              <button class="btn btn-danger" onclick="triggerQuarantine()">🔒 Tạm chặn kết nối máy</button>
+              <button class="btn btn-outline" onclick="releaseQuarantine()">🔓 Gỡ chặn kết nối</button>
+              <button class="btn btn-outline" onclick="collectDiagnostics()">📊 Thu thập chẩn đoán</button>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:8px;font-weight:700;">NHẬT KÝ ĐIỀU TRA LÀM RÕ (TIMELINE)</div>
+            <div class="timeline" id="detailTimeline"></div>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <input type="text" id="noteInput" placeholder="Ghi chú kết quả xác minh (VD: Đã liên hệ người dùng xác nhận nguồn gốc USB)..." />
+              <button class="btn btn-outline" onclick="addNote()">+ Ghi chú</button>
+            </div>
+          </div>
+
+          <div class="resolve-box">
+            <div style="font-size:12px;color:#fbbf24;font-weight:700;">KẾT LUẬN SAU ĐIỀU TRA & ĐÓNG SỰ CỐ</div>
+            <textarea id="resolveSummary" rows="2" placeholder="Nhập kết luận điều tra (VD: USB công vụ hợp lệ / Xác nhận USB cá nhân trái phép)..."></textarea>
+            <label style="font-size:12.5px;display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="chkReleaseOnResolve" checked />
+              Đồng thời gửi lệnh Gỡ tạm chặn kết nối mạng (Release Quarantine) cho máy nội bộ
+            </label>
+            <div class="action-bar">
+              <button class="btn btn-success" onclick="resolveIncident(true)">✅ Duyệt USB (Allow) & Đóng sự cố</button>
+              <button class="btn btn-danger" onclick="resolveIncident(false)">⛔ Khóa cứng USB (Reject) & Đóng sự cố</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ENDPOINTS -->
+    <section id="tab-endpoints" class="panel hidden">
+      <div class="panel-header">
+        <h2>Danh sách Máy Trạm Nội Bộ (Endpoints)</h2>
+        <button class="btn btn-outline" onclick="refreshAll()">↻ Làm mới</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Máy trạm</th>
+            <th>Người dùng / IP</th>
+            <th>Trạng thái</th>
+            <th>Cách ly mạng (Quarantine)</th>
+            <th>Chính sách đang áp</th>
+            <th>Heartbeat gần nhất</th>
+          </tr>
+        </thead>
+        <tbody id="endpointsBody"></tbody>
+      </table>
+    </section>
+
+    <!-- TAB 3: COMMANDS -->
+    <section id="tab-commands" class="panel hidden">
+      <div class="panel-header">
+        <h2>Lịch sử Lệnh Điều Khiển Từ Xa gửi xuống Máy Nội Bộ</h2>
+        <button class="btn btn-outline" onclick="refreshAll()">↻ Làm mới</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Mã lệnh</th>
+            <th>Máy đích</th>
+            <th>Loại lệnh</th>
+            <th>Người phát lệnh</th>
+            <th>Trạng thái</th>
+            <th>Xác nhận từ máy trạm</th>
+          </tr>
+        </thead>
+        <tbody id="commandsBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="toast-container"></div>
+
+  <script>
+    let incidents = [];
+    let endpoints = [];
+    let commands = [];
+    let selectedIncidentId = null;
+
+    const statusLabels = {
+      0: ['Cảnh báo mới', 'b-danger'],
+      1: ['Đã tạm chặn kết nối', 'b-danger'],
+      2: ['Đang điều tra', 'b-warning'],
+      3: ['Đã làm rõ — Duyệt USB', 'b-success'],
+      4: ['Đã làm rõ — Khóa USB', 'b-info']
+    };
+
+    const quarantineLabels = {
+      0: ['Kết nối bình thường', 'b-success'],
+      1: ['ĐANG CHẶN MẠNG (Mô phỏng)', 'b-danger'],
+      2: ['ĐANG CHẶN MẠNG (Firewall)', 'b-danger'],
+      3: ['Đang gỡ chặn...', 'b-warning'],
+      4: ['Lỗi cách ly', 'b-danger']
+    };
+
+    const cmdLabels = {
+      0: '🔒 QuarantineHost (Chặn mạng)',
+      1: '🔓 ReleaseQuarantine (Gỡ chặn)',
+      2: '✅ ApproveDevice (Duyệt USB)',
+      3: '⛔ RejectDevice (Khóa Windows)',
+      4: '🚫 BlockDevice (Chặn App)',
+      5: '📊 CollectDiagnostics'
+    };
+
+    function getAdminName() {
+      return document.getElementById('adminNameInput').value.trim() || 'SOC Admin';
+    }
+
+    function switchTab(name) {
+      ['incidents', 'endpoints', 'commands'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+        document.getElementById('tabBtn-' + t).classList.toggle('active', t === name);
+      });
+    }
+
+    function showToast(title, msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `<div style="font-weight:700;margin-bottom:4px;">${title}</div><div style="color:#cbd5e1;">${msg}</div>`;
+      container.prepend(el);
+      setTimeout(() => el.remove(), 7000);
+    }
+
+    function playAlertBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.18);
+      } catch {}
+    }
+
+    async function refreshAll() {
+      const [sumRes, incRes, epRes, cmdRes] = await Promise.all([
+        fetch('/api/dashboard/summary'),
+        fetch('/api/incidents'),
+        fetch('/api/endpoints'),
+        fetch('/api/commands')
+      ]);
+      const sum = await sumRes.json();
+      incidents = await incRes.json();
+      endpoints = await epRes.json();
+      commands = await cmdRes.json();
+
+      document.getElementById('kpiOnline').textContent = sum.onlineEndpoints;
+      document.getElementById('kpiOpen').textContent = sum.openIncidents;
+      document.getElementById('kpiQuarantined').textContent = sum.quarantinedEndpoints;
+      document.getElementById('kpiResolved').textContent = sum.resolvedIncidents;
+
+      const banner = document.getElementById('criticalBanner');
+      if (sum.openIncidents > 0) {
+        banner.classList.add('visible');
+        document.getElementById('criticalBannerText').textContent =
+          `Có ${sum.openIncidents} cảnh báo USB lạ đang chờ điều tra (${sum.quarantinedEndpoints} máy nội bộ đang bị tạm thời chặn kết nối mạng).`;
+      } else {
+        banner.classList.remove('visible');
+      }
+
+      renderIncidents();
+      renderEndpoints();
+      renderCommands();
+      if (selectedIncidentId) renderDetail();
+    }
+
+    function renderIncidents() {
+      const tbody = document.getElementById('incidentsBody');
+      if (!incidents.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:30px;">Chưa có cảnh báo USB lạ nào.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = incidents.map(i => {
+        const [sText, sCls] = statusLabels[i.status] || ['?', 'b-muted'];
+        const [qText, qCls] = quarantineLabels[i.quarantineState] || ['?', 'b-muted'];
+        const compositeTag = i.device?.isComposite ? `<span class="badge b-danger" style="margin-left:4px;">Composite HID</span>` : '';
+        return `
+          <tr class="clickable ${selectedIncidentId === i.incidentId ? 'selected' : ''}" onclick="selectIncident('${i.incidentId}')">
+            <td><strong>${i.incidentId}</strong><div style="font-size:11px;color:#94a3b8;">${new Date(i.createdUtc).toLocaleString('vi-VN')}</div></td>
+            <td><strong>${escapeHtml(i.machineName)}</strong><div style="font-size:11px;color:#94a3b8;">${escapeHtml(i.userName)} • ${escapeHtml(i.ipAddress)}</div></td>
+            <td>${escapeHtml(i.device?.friendlyName || 'Unknown USB')}${compositeTag}<div style="font-size:11px;color:#94a3b8;">VID_${i.device?.vid || '????'} PID_${i.device?.pid || '????'}</div></td>
+            <td><span class="badge ${sCls}">${sText}</span></td>
+            <td><span class="badge ${qCls}">${qText}</span></td>
+          </tr>`;
+      }).join('');
+    }
+
+    function selectIncident(id) {
+      selectedIncidentId = id;
+      renderIncidents();
+      renderDetail();
+    }
+
+    function renderDetail() {
+      const inc = incidents.find(x => x.incidentId === selectedIncidentId);
+      if (!inc) {
+        document.getElementById('detailEmpty').classList.remove('hidden');
+        document.getElementById('detailContent').classList.add('hidden');
+        return;
+      }
+      document.getElementById('detailEmpty').classList.add('hidden');
+      document.getElementById('detailContent').classList.remove('hidden');
+
+      const [sText, sCls] = statusLabels[inc.status] || ['?', 'b-muted'];
+      const [qText, qCls] = quarantineLabels[inc.quarantineState] || ['?', 'b-muted'];
+      document.getElementById('detailTitle').textContent = `Điều tra sự cố ${inc.incidentId}`;
+      document.getElementById('detailBadge').innerHTML = `<span class="badge ${sCls}">${sText}</span>`;
+
+      document.getElementById('detailInfoGrid').innerHTML = `
+        <div class="info-item"><div class="k">Máy nội bộ / IP</div><div class="v">${escapeHtml(inc.machineName)} (${escapeHtml(inc.ipAddress)})</div></div>
+        <div class="info-item"><div class="k">Tài khoản người dùng</div><div class="v">${escapeHtml(inc.userName)}</div></div>
+        <div class="info-item"><div class="k">Tên thiết bị USB</div><div class="v">${escapeHtml(inc.device?.friendlyName || '')}</div></div>
+        <div class="info-item"><div class="k">VID / PID / Serial</div><div class="v">VID_${inc.device?.vid || '?'} • PID_${inc.device?.pid || '?'} • ${escapeHtml(inc.device?.serialNumber || 'Không ổn định')}</div></div>
+        <div class="info-item"><div class="k">PnP Instance ID</div><div class="v" style="font-family:Consolas,monospace;font-size:11.5px;">${escapeHtml(inc.device?.pnpInstanceId || '')}</div></div>
+        <div class="info-item"><div class="k">Trạng thái chặn kết nối</div><div class="v"><span class="badge ${qCls}">${qText}</span></div></div>
+      `;
+
+      document.getElementById('detailTimeline').innerHTML = (inc.notes || []).map(n => `
+        <div class="note-item">
+          <div class="note-meta"><strong>${escapeHtml(n.author)}</strong><span>${new Date(n.timestampUtc).toLocaleString('vi-VN')}</span></div>
+          <div>${escapeHtml(n.content)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderEndpoints() {
+      const tbody = document.getElementById('endpointsBody');
+      if (!endpoints.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px;">Chưa có máy nội bộ nào kết nối.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = endpoints.map(ep => {
+        const [qText, qCls] = quarantineLabels[ep.quarantineState] || ['?', 'b-muted'];
+        return `<tr>
+          <td><strong>${escapeHtml(ep.machineName)}</strong><div style="font-size:11px;color:#94a3b8;">${escapeHtml(ep.endpointId)}</div></td>
+          <td>${escapeHtml(ep.userName)}<div style="font-size:11px;color:#94a3b8;">${escapeHtml(ep.ipAddress)}</div></td>
+          <td><span class="badge ${ep.isOnline ? 'b-success' : 'b-muted'}">${ep.isOnline ? 'Online' : 'Offline'}</span></td>
+          <td><span class="badge ${qCls}">${qText}</span><div style="font-size:11px;color:#94a3b8;">${escapeHtml(ep.quarantineReason || '')}</div></td>
+          <td style="font-size:12px;">${escapeHtml(ep.appliedPolicySummary || 'Mặc định')}</td>
+          <td style="font-size:12px;">${new Date(ep.lastHeartbeatUtc).toLocaleString('vi-VN')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderCommands() {
+      const tbody = document.getElementById('commandsBody');
+      if (!commands.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:30px;">Chưa có lệnh điều khiển từ xa.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = commands.map(c => {
+        const stCls = c.status === 'Completed' ? 'b-success' : (c.status === 'Failed' ? 'b-danger' : 'b-warning');
+        return `<tr>
+          <td style="font-family:Consolas,monospace;">${c.commandId}</td>
+          <td><strong>${escapeHtml(c.endpointId)}</strong></td>
+          <td>${cmdLabels[c.type] || c.type}</td>
+          <td>${escapeHtml(c.issuedBy)}</td>
+          <td><span class="badge ${stCls}">${c.status}</span></td>
+          <td style="font-size:12px;">${escapeHtml(c.ackMessage || c.reason)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function startInvestigate() {
+      if (!selectedIncidentId) return;
+      await fetch(`/api/incidents/${selectedIncidentId}/investigate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminName: getAdminName(), note: 'Admin bắt đầu kiểm tra nguồn gốc USB và nhật ký máy trạm.' })
+      });
+      await refreshAll();
+    }
+
+    async function addNote() {
+      if (!selectedIncidentId) return;
+      const input = document.getElementById('noteInput');
+      if (!input.value.trim()) return;
+      await fetch(`/api/incidents/${selectedIncidentId}/notes`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminName: getAdminName(), note: input.value.trim() })
+      });
+      input.value = '';
+      await refreshAll();
+    }
+
+    async function triggerQuarantine() {
+      if (!selectedIncidentId) return;
+      await fetch(`/api/incidents/${selectedIncidentId}/quarantine`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminName: getAdminName(), reason: 'Admin chủ động tạm chặn kết nối mạng trong quá trình điều tra USB lạ.' })
+      });
+      showToast('🔒 Đã gửi lệnh Tạm chặn kết nối', 'Máy nội bộ sẽ lập tức cô lập mạng và giữ riêng kênh Admin SOC.');
+      await refreshAll();
+    }
+
+    async function releaseQuarantine() {
+      if (!selectedIncidentId) return;
+      await fetch(`/api/incidents/${selectedIncidentId}/release-quarantine`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminName: getAdminName(), reason: 'Admin đã xác minh xong và gỡ chặn kết nối mạng.' })
+      });
+      showToast('🔓 Đã gửi lệnh Gỡ chặn kết nối', 'Máy nội bộ sẽ khôi phục kết nối mạng bình thường.');
+      await refreshAll();
+    }
+
+    async function collectDiagnostics() {
+      const inc = incidents.find(x => x.incidentId === selectedIncidentId);
+      if (!inc) return;
+      await fetch(`/api/endpoints/${encodeURIComponent(inc.endpointId)}/diagnostics`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminName: getAdminName() })
+      });
+      showToast('📊 Đã yêu cầu thu thập chẩn đoán', `Gửi yêu cầu tới ${inc.machineName}.`);
+      await refreshAll();
+    }
+
+    async function resolveIncident(approveDevice) {
+      if (!selectedIncidentId) return;
+      const summary = document.getElementById('resolveSummary').value.trim();
+      const release = document.getElementById('chkReleaseOnResolve').checked;
+      await fetch(`/api/incidents/${selectedIncidentId}/resolve`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approveDevice, releaseQuarantine: release, adminName: getAdminName(), summary })
+      });
+      document.getElementById('resolveSummary').value = '';
+      showToast(approveDevice ? '✅ Đã duyệt USB' : '⛔ Đã khóa cứng USB',
+        release ? 'Đã gửi lệnh cập nhật chính sách + gỡ chặn kết nối mạng.' : 'Đã gửi lệnh cập nhật chính sách (vẫn giữ cách ly mạng).');
+      await refreshAll();
+    }
+
+    async function simulateAlert() {
+      const res = await fetch('/api/demo/simulate-alert', { method: 'POST' });
+      const data = await res.json();
+      if (data.incident) {
+        selectedIncidentId = data.incident.incidentId;
+      }
+      await refreshAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function connectSse() {
+      const es = new EventSource('/api/events/stream');
+      es.onopen = () => { document.getElementById('sseStatus').textContent = 'Real-time Live (SSE)'; };
+      es.onmessage = (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          if (payload.type === 'incident_alert') {
+            playAlertBeep();
+            const inc = payload.data.incident;
+            showToast('🚨 PHÁT HIỆN USB LẠ NỘI BỘ!', `Máy ${inc.machineName} vừa cắm '${inc.device.friendlyName}'. Đã kích hoạt tạm chặn kết nối chờ điều tra!`);
+            if (!selectedIncidentId) selectedIncidentId = inc.incidentId;
+            refreshAll();
+          } else if (payload.type !== 'connected') {
+            refreshAll();
+          }
+        } catch {}
+      };
+      es.onerror = () => {
+        document.getElementById('sseStatus').textContent = 'Đang kết nối lại...';
+        es.close();
+        setTimeout(connectSse, 3000);
+      };
+    }
+
+    connectSse();
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

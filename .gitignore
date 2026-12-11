@@ -1,0 +1,46 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+[Bb]uild/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+
+# Visual Studio / IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Test & coverage outputs
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# Runtime data, SQLite databases, logs & sandbox artifacts
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+*.wsb
+PolicyBackups/
+HelperState/
+Sessions/
+checkpoint_anchor/
+
+# OS & temp files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.tmp
+*.bak
