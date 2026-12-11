@@ -314,6 +314,9 @@ UsbSafeImport/
 | `POST` | `/api/incidents/{id}/resolve` | Kết luận điều tra (`ApproveDevice`/`RejectDevice` + tùy chọn `ReleaseQuarantine`) |
 | `GET` | `/api/endpoints/{endpointId}/commands/pending` | Máy trạm lấy danh sách lệnh từ xa chờ thực thi |
 | `POST` | `/api/commands/{commandId}/ack` | Máy trạm gửi xác nhận kết quả thực thi lệnh |
+| `DELETE` | `/api/incidents/{id}` | Xóa 1 sự cố cụ thể khỏi bảng Admin SOC |
+| `DELETE` | `/api/endpoints/{endpointId}` | Xóa 1 máy trạm khỏi danh sách Endpoints |
+| `POST` | `/api/admin/reset-data` | Xóa sạch toàn bộ dữ liệu demo (sự cố, endpoints, lệnh) |
 | `GET` | `/api/events/stream` | Luồng Server-Sent Events (SSE) đẩy cảnh báo thời gian thực lên trình duyệt |
 
 ---

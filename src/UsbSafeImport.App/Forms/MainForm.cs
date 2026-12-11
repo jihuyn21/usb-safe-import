@@ -87,14 +87,15 @@ public sealed class MainForm : Form
         var headerBtns = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 620,
+            Width = 740,
             FlowDirection = FlowDirection.RightToLeft,
             Padding = new Padding(0, 8, 6, 0),
             BackColor = Color.Transparent
         };
-        headerBtns.Controls.Add(MakeBtn("⚙ Quản lý USB và lịch sử", Color.FromArgb(37, 99, 235), () => OpenAdminConsole()));
-        headerBtns.Controls.Add(MakeBtn("🚨 Mô phỏng cắm USB lạ (Test SOC)", Color.FromArgb(220, 38, 38), () => _controller.InjectSimulatedUnknownUsb()));
-        headerBtns.Controls.Add(MakeBtn("📁 Gắn USB mẫu đã duyệt (Demo tệp)", Color.FromArgb(15, 118, 110), () => MountDemoApprovedUsb()));
+        headerBtns.Controls.Add(MakeBtn("⚙ Quản lý USB & lịch sử", Color.FromArgb(37, 99, 235), () => OpenAdminConsole()));
+        headerBtns.Controls.Add(MakeBtn("🗑 Reset Demo", Color.FromArgb(100, 116, 139), async () => await ResetLocalDemoAsync()));
+        headerBtns.Controls.Add(MakeBtn("🚨 Mô phỏng USB lạ", Color.FromArgb(220, 38, 38), () => _controller.InjectSimulatedUnknownUsb()));
+        headerBtns.Controls.Add(MakeBtn("📁 Gắn USB mẫu Demo", Color.FromArgb(15, 118, 110), () => MountDemoApprovedUsb()));
 
         header.Controls.AddRange(new Control[] { lblTitle, _lblSocStatus, headerBtns });
 
@@ -521,6 +522,33 @@ public sealed class MainForm : Form
             "Gắn USB mẫu Demo",
             MessageBoxButtons.OK,
             MessageBoxIcon.Information);
+    }
+
+    private async Task ResetLocalDemoAsync()
+    {
+        var choice = MessageBox.Show(
+            "Bạn muốn reset toàn bộ dữ liệu demo không?\n\n" +
+            "• Chọn [Yes]: Xóa sạch cả dữ liệu trên Máy Nội Bộ (USB mô phỏng, phiên kiểm tra, lịch sử SQLite, trạng thái chặn mạng) VÀ dữ liệu trên Admin SOC Server.\n" +
+            "• Chọn [No]: Chỉ xóa dữ liệu demo trên Máy Nội Bộ này.\n" +
+            "• Chọn [Cancel]: Hủy bỏ.\n\n" +
+            "(Mật khẩu quản trị ứng dụng và Baseline chống tự khóa được giữ nguyên.)",
+            "Reset Dữ Liệu Demo",
+            MessageBoxButtons.YesNoCancel,
+            MessageBoxIcon.Question);
+
+        if (choice == DialogResult.Cancel) return;
+
+        bool alsoResetSoc = choice == DialogResult.Yes;
+        await _controller.ResetDemoDataAsync(clearRememberedDevices: true, alsoResetSocServer: alsoResetSoc);
+
+        _selectedSourceFiles.Clear();
+        _lstSelectedFiles.Items.Clear();
+        _currentResults.Clear();
+        _dgvResults.Rows.Clear();
+        _lastSession = null;
+        _btnExportPdf.Enabled = false;
+        UpdateOpenButtonCount();
+        RefreshUsbAndStatus();
     }
 
     private static string ResolveSampleFolder()

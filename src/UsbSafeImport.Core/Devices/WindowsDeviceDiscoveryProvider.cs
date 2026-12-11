@@ -14,6 +14,7 @@ public interface IDeviceDiscoveryProvider
     void AddSimulatedDevice(UsbDeviceInfo device);
     bool RemoveSimulatedDevice(string deviceHash);
     List<UsbDeviceInfo> GetSimulatedDevices();
+    void ClearSimulatedDevices();
 }
 
 public sealed class WindowsDeviceDiscoveryProvider : IDeviceDiscoveryProvider
@@ -46,6 +47,14 @@ public sealed class WindowsDeviceDiscoveryProvider : IDeviceDiscoveryProvider
         lock (_simLock)
         {
             return _simulatedDevices.ToList();
+        }
+    }
+
+    public void ClearSimulatedDevices()
+    {
+        lock (_simLock)
+        {
+            _simulatedDevices.Clear();
         }
     }
 

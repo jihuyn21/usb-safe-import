@@ -661,6 +661,55 @@ public sealed class SocStore : IDisposable
         }
     }
 
+    public bool DeleteIncident(string incidentId)
+    {
+        bool deleted;
+        lock (_lock)
+        {
+            using var conn = OpenConn();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM Incidents WHERE IncidentId = $id;";
+            cmd.Parameters.AddWithValue("$id", incidentId);
+            deleted = cmd.ExecuteNonQuery() > 0;
+        }
+        if (deleted) _hub.Broadcast("data_reset", new { incidentId });
+        return deleted;
+    }
+
+    public bool DeleteEndpoint(string endpointId)
+    {
+        bool deleted;
+        lock (_lock)
+        {
+            using var conn = OpenConn();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM Endpoints WHERE EndpointId = $id;";
+            cmd.Parameters.AddWithValue("$id", endpointId);
+            deleted = cmd.ExecuteNonQuery() > 0;
+        }
+        if (deleted) _hub.Broadcast("data_reset", new { endpointId });
+        return deleted;
+    }
+
+    public void ResetAllData()
+    {
+        lock (_lock)
+        {
+            using var conn = OpenConn();
+            using var tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                DELETE FROM Incidents;
+                DELETE FROM RemoteCommands;
+                DELETE FROM Endpoints;
+                """;
+            cmd.ExecuteNonQuery();
+            tx.Commit();
+        }
+        _hub.Broadcast("data_reset", new { scope = "all" });
+    }
+
     // --- Internal SQLite Helpers ---
 
     private EndpointInfo? GetEndpointInternal(string endpointId)

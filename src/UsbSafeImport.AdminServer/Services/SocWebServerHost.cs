@@ -181,6 +181,18 @@ public static class SocWebServerHost
 
         app.MapPost("/api/demo/simulate-alert", (SocStore store) => Results.Ok(CreateDemoAlert(store)));
 
+        app.MapDelete("/api/incidents/{id}", (string id, SocStore store) =>
+            store.DeleteIncident(id) ? Results.Ok(new { deleted = true, id }) : Results.NotFound());
+
+        app.MapDelete("/api/endpoints/{endpointId}", (string endpointId, SocStore store) =>
+            store.DeleteEndpoint(endpointId) ? Results.Ok(new { deleted = true, endpointId }) : Results.NotFound());
+
+        app.MapPost("/api/admin/reset-data", (SocStore store) =>
+        {
+            store.ResetAllData();
+            return Results.Ok(new { reset = true, timestampUtc = DateTime.UtcNow });
+        });
+
         app.MapGet("/api/events/stream", async (HttpContext ctx, SocEventHub hub, CancellationToken ct) =>
         {
             ctx.Response.Headers.ContentType = "text/event-stream";

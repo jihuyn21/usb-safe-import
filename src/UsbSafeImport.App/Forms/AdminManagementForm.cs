@@ -210,6 +210,7 @@ public sealed class AdminManagementForm : Form
         var topBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38 };
         topBar.Controls.Add(MakeBtn("📄 Xuất báo cáo PDF phiên đang chọn", Color.FromArgb(37, 99, 235), () => ExportSelectedSessionPdf()));
         topBar.Controls.Add(MakeBtn("🛡 Kiểm tra toàn vẹn chuỗi băm & Checkpoint ngoài DB", Color.FromArgb(22, 163, 74), () => VerifyAuditHashChain()));
+        topBar.Controls.Add(MakeBtn("🗑 Xóa sạch lịch sử & Reset chuỗi băm", Color.FromArgb(220, 38, 38), async () => await ResetAuditHistoryAsync()));
         _lblIntegrityResult = new Label { AutoSize = true, Padding = new Padding(8, 8, 0, 0), Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
         topBar.Controls.Add(_lblIntegrityResult);
 
@@ -681,6 +682,20 @@ public sealed class AdminManagementForm : Form
         _lblIntegrityResult.ForeColor = report.IsValid ? Color.ForestGreen : Color.Firebrick;
         MessageBox.Show(report.Message, "Kiểm chứng chuỗi băm SHA-256 & Checkpoint ngoài DB", MessageBoxButtons.OK,
             report.IsValid ? MessageBoxIcon.Information : MessageBoxIcon.Error);
+    }
+
+    private async Task ResetAuditHistoryAsync()
+    {
+        var confirm = MessageBox.Show(
+            "Xóa toàn bộ phiên nhập tệp, lịch sử chuỗi băm SQLite, tệp đầu ra tạm và danh sách USB đã ghi nhớ?\n(Giữ nguyên mật khẩu ứng dụng và Baseline chống tự khóa.)",
+            "Xác nhận xóa lịch sử",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+        if (confirm != DialogResult.Yes) return;
+
+        await _controller.ResetDemoDataAsync(clearRememberedDevices: true, alsoResetSocServer: false);
+        await RefreshAllTabsAsync();
+        MessageBox.Show("Đã xóa sạch lịch sử và khởi tạo lại chuỗi băm SHA-256 hợp lệ.", "Reset hoàn tất", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void SaveSocConfig()

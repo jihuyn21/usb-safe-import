@@ -155,7 +155,8 @@
     </div>
     <div class="header-actions">
       <input type="text" id="adminNameInput" value="Admin SOC" style="width: 140px;" title="Tên quản trị viên điều tra" />
-      <button class="btn btn-warning" onclick="simulateAlert()">⚡ Mô phỏng USB lạ cắm vào máy nội bộ</button>
+      <button class="btn btn-warning" onclick="simulateAlert()">⚡ Mô phỏng USB lạ</button>
+      <button class="btn btn-danger" onclick="resetDemoData()">🗑 Xóa dữ liệu Demo</button>
       <div class="live-pill"><span class="live-dot"></span><span id="sseStatus">Đang kết nối Real-time</span></div>
     </div>
   </header>
@@ -237,6 +238,7 @@
               <button class="btn btn-danger" onclick="triggerQuarantine()">🔒 Tạm chặn kết nối máy</button>
               <button class="btn btn-outline" onclick="releaseQuarantine()">🔓 Gỡ chặn kết nối</button>
               <button class="btn btn-outline" onclick="collectDiagnostics()">📊 Thu thập chẩn đoán</button>
+              <button class="btn btn-danger" style="background:#7f1d1d" onclick="deleteSelectedIncident()">🗑 Xóa sự cố</button>
             </div>
           </div>
 
@@ -575,6 +577,22 @@
       if (data.incident) {
         selectedIncidentId = data.incident.incidentId;
       }
+      await refreshAll();
+    }
+
+    async function resetDemoData() {
+      if (!confirm('Xóa toàn bộ dữ liệu sự cố, máy nội bộ và lệnh từ xa trên Admin SOC?')) return;
+      await fetch('/api/admin/reset-data', { method: 'POST' });
+      selectedIncidentId = null;
+      showToast('🗑 Đã xóa sạch dữ liệu Demo', 'Toàn bộ bảng sự cố, endpoints và lệnh từ xa đã được reset.');
+      await refreshAll();
+    }
+
+    async function deleteSelectedIncident() {
+      if (!selectedIncidentId) return;
+      if (!confirm(`Xóa sự cố ${selectedIncidentId}?`)) return;
+      await fetch(`/api/incidents/${selectedIncidentId}`, { method: 'DELETE' });
+      selectedIncidentId = null;
       await refreshAll();
     }
 

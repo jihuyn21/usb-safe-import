@@ -67,6 +67,13 @@ public sealed class AuditSandboxAndReportTests : IDisposable
         var truncated = store2.VerifyAuditIntegrity();
         Assert.False(truncated.IsValid);
         Assert.False(truncated.CheckpointMatched);
+
+        // 4. Clean operational reset re-anchors hash chain + external checkpoint cleanly
+        store2.ResetOperationalData("admin", clearRememberedDevices: true);
+        var afterReset = store2.VerifyAuditIntegrity();
+        Assert.True(afterReset.IsValid, afterReset.Message);
+        Assert.True(afterReset.CheckpointMatched);
+        Assert.Equal(1, afterReset.TotalEntriesChecked);
     }
 
     [Fact]

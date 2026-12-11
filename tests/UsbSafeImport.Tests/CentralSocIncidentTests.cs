@@ -100,6 +100,25 @@ public sealed class CentralSocIncidentTests : IDisposable
         Assert.Equal(QuarantineState.None, store.GetAllEndpoints().Single().QuarantineState);
     }
 
+    [Fact]
+    public void DeleteAndResetAllData_ClearsIncidentsEndpointsAndCommandsCleanly()
+    {
+        var hub = new SocEventHub();
+        using var store = new SocStore(Path.Combine(_tempDir, "soc_reset.db"), hub);
+
+        var r1 = SocWebServerHost.CreateDemoAlert(store);
+        var r2 = SocWebServerHost.CreateDemoAlert(store);
+        Assert.Equal(2, store.GetAllIncidents().Count);
+
+        Assert.True(store.DeleteIncident(r1.Incident.IncidentId));
+        Assert.Single(store.GetAllIncidents());
+
+        store.ResetAllData();
+        Assert.Empty(store.GetAllIncidents());
+        Assert.Empty(store.GetAllEndpoints());
+        Assert.Empty(store.GetAllCommands());
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -481,6 +481,47 @@ public sealed class EndpointController : IDisposable
         return dev;
     }
 
+    public async Task ResetDemoDataAsync(bool clearRememberedDevices = true, bool alsoResetSocServer = false)
+    {
+        // Release active quarantine safely before clearing
+        if (CurrentQuarantineState is QuarantineState.ActiveSimulated or QuarantineState.ActiveFirewall)
+        {
+            await ReleaseLocalQuarantineAsync("Reset dữ liệu demo cục bộ.", requestElevation: CurrentQuarantineState == QuarantineState.ActiveFirewall);
+        }
+
+        DeviceDiscovery.ClearSimulatedDevices();
+        PolicyEngine.ClearSessionApprovals();
+        _alertedDeviceHashes.Clear();
+
+        AuditStore.ResetOperationalData(Environment.UserName, clearRememberedDevices);
+
+        // Clean temporary reconstructed output folders from demo sessions
+        try
+        {
+            if (Directory.Exists(SessionsRootDir))
+            {
+                foreach (var dir in Directory.GetDirectories(SessionsRootDir))
+                {
+                    try { Directory.Delete(dir, recursive: true); } catch { }
+                }
+            }
+        }
+        catch { }
+
+        if (alsoResetSocServer)
+        {
+            try
+            {
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+                await http.PostAsync($"{Config.AdminServerUrl.TrimEnd('/')}/api/admin/reset-data", null);
+            }
+            catch { }
+        }
+
+        NotificationRaised?.Invoke("🧹 Đã xóa sạch dữ liệu demo (giữ nguyên mật khẩu ứng dụng và Baseline chống tự khóa).", false);
+        StateChanged?.Invoke();
+    }
+
     private async Task BackgroundSocLoopAsync(CancellationToken ct)
     {
         await RefreshWindowsVerifiedStateAsync();

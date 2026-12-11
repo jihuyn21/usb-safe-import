@@ -45,6 +45,8 @@ public sealed class DevicePolicyEngine
 
     public bool HasSessionApproval(string deviceHash) => _sessionApprovedHashes.Contains(deviceHash);
 
+    public void ClearSessionApprovals() => _sessionApprovedHashes.Clear();
+
     public BaselineValidationResult ValidateBaselineBeforeDefaultDeny(IEnumerable<BaselineDeviceEntry> baseline)
     {
         var list = baseline.ToList();

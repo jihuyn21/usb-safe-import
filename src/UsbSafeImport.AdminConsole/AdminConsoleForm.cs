@@ -144,7 +144,7 @@ public sealed class AdminConsoleForm : Form
         var headerRight = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
-            Width = 650,
+            Width = 790,
             FlowDirection = FlowDirection.RightToLeft,
             Padding = new Padding(0, 12, 4, 0),
             BackColor = Color.Transparent
@@ -155,13 +155,14 @@ public sealed class AdminConsoleForm : Form
             try { Process.Start(new ProcessStartInfo($"http://localhost:{_port}") { UseShellExecute = true }); }
             catch (Exception ex) { MessageBox.Show(ex.Message); }
         });
+        var btnResetDemo = MakeBtn("🗑 Xóa dữ liệu Demo", AccentRed, () => ResetAllSocData());
         var btnRefresh = MakeBtn("↻ Làm mới", SurfaceAlt, () => RefreshAllData());
-        var btnSimAlert = MakeBtn("⚡ Mô phỏng USB lạ cắm máy nội bộ", AccentAmber, () => SimulateUnknownUsbAlert());
+        var btnSimAlert = MakeBtn("⚡ Mô phỏng USB lạ", AccentAmber, () => SimulateUnknownUsbAlert());
 
         _txtAdminName = new TextBox
         {
             Text = "Admin SOC",
-            Width = 125,
+            Width = 115,
             Height = 30,
             BackColor = Surface,
             ForeColor = TextPrimary,
@@ -170,13 +171,13 @@ public sealed class AdminConsoleForm : Form
         };
         var lblAdmin = new Label
         {
-            Text = "Quản trị viên:",
+            Text = "Admin:",
             ForeColor = TextMuted,
             AutoSize = true,
             Margin = new Padding(4, 9, 2, 0)
         };
 
-        headerRight.Controls.AddRange(new Control[] { btnOpenWeb, btnRefresh, btnSimAlert, _txtAdminName, lblAdmin });
+        headerRight.Controls.AddRange(new Control[] { btnOpenWeb, btnResetDemo, btnRefresh, btnSimAlert, _txtAdminName, lblAdmin });
         header.Controls.AddRange(new Control[] { lblTitle, _lblServerStatus, headerRight });
 
         // --- CRITICAL ALERT BANNER ---
@@ -368,7 +369,8 @@ public sealed class AdminConsoleForm : Form
         containmentBar.Controls.Add(MakeBtn("🔍 Bắt đầu điều tra", AccentBlue, () => StartInvestigatingSelected()));
         containmentBar.Controls.Add(MakeBtn("🔒 Tạm chặn kết nối", AccentRed, () => QuarantineSelected()));
         containmentBar.Controls.Add(MakeBtn("🔓 Gỡ chặn kết nối", AccentTeal, () => ReleaseQuarantineSelected()));
-        containmentBar.Controls.Add(MakeBtn("📊 Thu thập chẩn đoán", SurfaceAlt, () => RequestDiagnosticsSelected()));
+        containmentBar.Controls.Add(MakeBtn("📊 Chẩn đoán", SurfaceAlt, () => RequestDiagnosticsSelected()));
+        containmentBar.Controls.Add(MakeBtn("🗑 Xóa sự cố", Color.FromArgb(127, 29, 29), () => DeleteSelectedIncident()));
 
         // 3. Timeline
         var timelineGrp = new GroupBox
@@ -478,6 +480,7 @@ public sealed class AdminConsoleForm : Form
         bar.Controls.Add(MakeBtn("🔒 Tạm chặn kết nối máy đang chọn", AccentRed, () => DirectEndpointAction(RemoteCommandType.QuarantineHost)));
         bar.Controls.Add(MakeBtn("🔓 Gỡ chặn kết nối máy đang chọn", AccentGreen, () => DirectEndpointAction(RemoteCommandType.ReleaseQuarantine)));
         bar.Controls.Add(MakeBtn("📊 Thu thập chẩn đoán máy đang chọn", AccentBlue, () => DirectEndpointAction(RemoteCommandType.CollectDiagnostics)));
+        bar.Controls.Add(MakeBtn("🗑 Xóa máy đang chọn", Color.FromArgb(127, 29, 29), () => DeleteSelectedEndpoint()));
 
         _dgvEndpoints = CreateStyledGrid();
         _dgvEndpoints.Columns.Add("EndpointId", "Máy nội bộ");
@@ -773,6 +776,53 @@ public sealed class AdminConsoleForm : Form
         if (_store == null) return;
         var resp = SocWebServerHost.CreateDemoAlert(_store);
         _selectedIncidentId = resp.Incident.IncidentId;
+        RefreshAllData();
+    }
+
+    private void ResetAllSocData()
+    {
+        if (_store == null) return;
+        var confirm = MessageBox.Show(
+            "Xóa toàn bộ dữ liệu cảnh báo USB lạ, danh sách máy trạm và nhật ký lệnh từ xa trên Admin SOC?\n(Các máy nội bộ đang bật sẽ tự kết nối lại qua heartbeat sau 3 giây.)",
+            "Xác nhận xóa dữ liệu Demo SOC",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning);
+        if (confirm != DialogResult.Yes) return;
+
+        _selectedIncidentId = null;
+        _store.ResetAllData();
+        RefreshAllData();
+    }
+
+    private void DeleteSelectedIncident()
+    {
+        if (_store == null || string.IsNullOrEmpty(_selectedIncidentId)) return;
+        var confirm = MessageBox.Show(
+            $"Xóa vĩnh viễn sự cố '{_selectedIncidentId}' khỏi danh sách Admin SOC?",
+            "Xóa sự cố",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+        if (confirm != DialogResult.Yes) return;
+
+        _store.DeleteIncident(_selectedIncidentId);
+        _selectedIncidentId = null;
+        RefreshAllData();
+    }
+
+    private void DeleteSelectedEndpoint()
+    {
+        if (_store == null || _dgvEndpoints.SelectedRows.Count == 0)
+        {
+            MessageBox.Show("Hãy chọn một máy nội bộ để xóa.", "Xóa máy trạm", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        int idx = _dgvEndpoints.SelectedRows[0].Index;
+        if (idx < 0 || idx >= _endpoints.Count) return;
+        var ep = _endpoints[idx];
+        var confirm = MessageBox.Show($"Xóa máy '{ep.MachineName}' khỏi danh sách Endpoints?", "Xóa máy nội bộ", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (confirm != DialogResult.Yes) return;
+
+        _store.DeleteEndpoint(ep.EndpointId);
         RefreshAllData();
     }
 

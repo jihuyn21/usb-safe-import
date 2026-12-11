@@ -756,6 +756,42 @@ public sealed class AuditStore : IDisposable
 
     public void SaveAppPasswordCredential(AppPasswordCredential cred) => SaveSetting("AppPasswordCredential", cred);
 
+    /// <summary>
+    /// Resets operational demo/test data (Sessions, FileRecords, AuditChain, non-baseline Devices)
+    /// and cleanly re-anchors the external checkpoint while preserving App Password, Security Config, and Baseline protection.
+    /// </summary>
+    public void ResetOperationalData(string actor, bool clearRememberedDevices = true)
+    {
+        lock (_dbLock)
+        {
+            using var conn = OpenConn();
+            using var tx = conn.BeginTransaction();
+            using var cmd = conn.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = clearRememberedDevices
+                ? """
+                  DELETE FROM FileRecords;
+                  DELETE FROM Sessions;
+                  DELETE FROM AuditChain;
+                  DELETE FROM Devices;
+                  DELETE FROM sqlite_sequence WHERE name IN ('FileRecords', 'AuditChain');
+                  """
+                : """
+                  DELETE FROM FileRecords;
+                  DELETE FROM Sessions;
+                  DELETE FROM AuditChain;
+                  DELETE FROM sqlite_sequence WHERE name IN ('FileRecords', 'AuditChain');
+                  """;
+            cmd.ExecuteNonQuery();
+            tx.Commit();
+
+            // Remove old external checkpoint before appending fresh genesis event
+            try { if (File.Exists(_checkpointFilePath)) File.Delete(_checkpointFilePath); } catch { }
+        }
+
+        AppendAuditEvent("OPERATIONAL_DATA_RESET", actor, "", new { clearRememberedDevices, note = "Quản trị viên đã reset sạch dữ liệu phiên & lịch sử." });
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
